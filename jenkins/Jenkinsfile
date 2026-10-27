@@ -18,6 +18,10 @@ pipeline {
                     git --version
                     docker --version
                     aws --version
+
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Build agent verification failed."
+                    }
                 '''
             }
         }
@@ -26,6 +30,52 @@ pipeline {
             steps {
                 powershell '''
                     docker build -f docker/Dockerfile -t flask-eks-app:jenkins-test .
+
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Docker image build failed."
+                    }
+                '''
+            }
+        }
+
+        stage('Push Docker Image to Amazon ECR') {
+            steps {
+                powershell '''
+                    $ErrorActionPreference = "Stop"
+
+                    $region = "us-east-2"
+                    $registry = "147885328585.dkr.ecr.us-east-2.amazonaws.com"
+                    $repository = "flask-eks-app"
+                    $imageTag = "build-$env:BUILD_NUMBER"
+                    $fullImage = "$registry/$repository" + ":$imageTag"
+
+                    Write-Host "Authenticating Docker to Amazon ECR..."
+
+                    aws ecr get-login-password --region $region |
+                        docker login --username AWS --password-stdin $registry
+
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Amazon ECR login failed."
+                    }
+
+                    Write-Host "Tagging Docker image..."
+
+                    docker tag flask-eks-app:jenkins-test $fullImage
+
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Docker image tagging failed."
+                    }
+
+                    Write-Host "Pushing Docker image to Amazon ECR..."
+
+                    docker push $fullImage
+
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Docker image push failed."
+                    }
+
+                    Write-Host "SUCCESS: Docker image pushed to Amazon ECR!"
+                    Write-Host "Image: $fullImage"
                 '''
             }
         }
