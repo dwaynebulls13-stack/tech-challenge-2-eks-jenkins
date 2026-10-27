@@ -1,0 +1,25 @@
+
+pipeline {
+    agent {
+        label 'windows'
+    }
+
+    stages {
+        stage('GitHub Checkout Test') {
+            steps {
+                echo 'Jenkins successfully loaded the Jenkinsfile from GitHub!'
+            }
+        }
+
+        stage('Verify Build Agent') {
+            steps {
+                powershell '''
+                    Write-Host "Windows Jenkins agent is working!"
+                    git --version
+                    docker --version
+                    aws --version
+                '''
+            }
+        }
+    }
+}
