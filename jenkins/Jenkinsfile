@@ -21,5 +21,13 @@ pipeline {
                 '''
             }
         }
+
+        stage('Build Docker Image') {
+            steps {
+                powershell '''
+                    docker build -f docker/Dockerfile -t flask-eks-app:jenkins-test .
+                '''
+            }
+        }
     }
 }
