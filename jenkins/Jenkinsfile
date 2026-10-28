@@ -15,8 +15,16 @@ pipeline {
             steps {
                 powershell '''
                     Write-Host "Verifying Windows Jenkins agent..."
+
                     docker --version
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Docker verification failed."
+                    }
+
                     aws --version
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "AWS CLI verification failed."
+                    }
                 '''
             }
         }
@@ -41,6 +49,8 @@ pipeline {
 
         stage('Push Docker Image to Amazon ECR') {
             steps {
+                echo 'Authenticating Docker to Amazon ECR...'
+
                 powershell '''
                     $ErrorActionPreference = "Stop"
 
@@ -50,15 +60,76 @@ pipeline {
                     $imageTag = "build-$env:BUILD_NUMBER"
                     $fullImage = "$registry/$repository" + ":$imageTag"
 
-                    Write-Host "Authenticating Docker to Amazon ECR..."
+                    # Java ProcessBuilder-based authentication
+                    # is implemented by the Java helper below.
 
-                    aws ecr get-login-password --region $region | docker login --username AWS --password-stdin $registry
+                    $javaSource = @'
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+
+public class EcrDockerLogin {
+    public static void main(String[] args) throws Exception {
+        String region = args[0];
+        String registry = args[1];
+
+        Process aws = new ProcessBuilder(
+            "aws", "ecr", "get-login-password",
+            "--region", region
+        ).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+
+        byte[] tokenBytes;
+        try (InputStream input = aws.getInputStream()) {
+            tokenBytes = input.readAllBytes();
+        }
+
+        if (aws.waitFor() != 0 || tokenBytes.length == 0) {
+            throw new RuntimeException("AWS ECR token retrieval failed.");
+        }
+
+        String token = new String(
+            tokenBytes, StandardCharsets.UTF_8
+        ).trim();
+
+        Process docker = new ProcessBuilder(
+            "docker", "login",
+            "--username", "AWS",
+            "--password-stdin", registry
+        ).redirectError(ProcessBuilder.Redirect.INHERIT)
+         .redirectOutput(ProcessBuilder.Redirect.INHERIT)
+         .start();
+
+        try (OutputStream output = docker.getOutputStream()) {
+            output.write((token + "\\n").getBytes(StandardCharsets.UTF_8));
+            output.flush();
+        }
+
+        if (docker.waitFor() != 0) {
+            throw new RuntimeException("Amazon ECR Docker login failed.");
+        }
+
+        System.out.println("SUCCESS: Authenticated to Amazon ECR!");
+    }
+}
+'@
+
+                    $helperDirectory = Join-Path $env:WORKSPACE ".jenkins-ecr-helper"
+                    New-Item -ItemType Directory -Force -Path $helperDirectory | Out-Null
+
+                    $sourcePath = Join-Path $helperDirectory "EcrDockerLogin.java"
+
+                    [System.IO.File]::WriteAllText(
+                        $sourcePath,
+                        $javaSource,
+                        (New-Object System.Text.UTF8Encoding($false))
+                    )
+
+                    Write-Host "Running Java-based ECR authentication..."
+
+                    java $sourcePath $region $registry
 
                     if ($LASTEXITCODE -ne 0) {
-                        throw "Amazon ECR login failed."
+                        throw "Amazon ECR authentication failed."
                     }
-
-                    Write-Host "SUCCESS: Authenticated to Amazon ECR!"
 
                     Write-Host "Tagging Docker image..."
 
