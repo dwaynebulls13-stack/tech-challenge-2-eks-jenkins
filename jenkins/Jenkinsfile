@@ -74,7 +74,7 @@ pipeline {
                     $loginOutput = $process.StandardOutput.ReadToEnd()
                     $loginError = $process.StandardError.ReadToEnd()
 
-                    $process.WaitFor()
+                    $process.WaitForExit()
 
                     Remove-Variable password
 
