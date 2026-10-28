@@ -5,24 +5,18 @@ pipeline {
     }
 
     stages {
-        stage('GitHub Checkout Test') {
+        stage('Checkout') {
             steps {
-                echo 'Jenkins successfully loaded the Jenkinsfile from GitHub!'
+                checkout scm
             }
         }
 
-        stage('Verify Build Agent') {
+        stage('Verify Agent') {
             steps {
                 powershell '''
-                    Write-Host "Windows Jenkins agent is working!"
-
-                    git --version
+                    Write-Host "Verifying Windows Jenkins agent..."
                     docker --version
                     aws --version
-
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Build agent verification failed."
-                    }
                 '''
             }
         }
@@ -30,11 +24,17 @@ pipeline {
         stage('Build Docker Image') {
             steps {
                 powershell '''
-                    docker build -f docker/Dockerfile -t flask-eks-app:jenkins-test .
+                    $ErrorActionPreference = "Stop"
+
+                    Write-Host "Building Flask Docker image..."
+
+                    docker build -t flask-eks-app:jenkins-test -f docker/Dockerfile .
 
                     if ($LASTEXITCODE -ne 0) {
                         throw "Docker image build failed."
                     }
+
+                    Write-Host "SUCCESS: Docker image built!"
                 '''
             }
         }
@@ -52,39 +52,13 @@ pipeline {
 
                     Write-Host "Authenticating Docker to Amazon ECR..."
 
-                    $password = (aws ecr get-login-password --region $region).Trim()
+                    aws ecr get-login-password --region $region | docker login --username AWS --password-stdin $registry
 
-                    Write-Host "ECR token length inside Jenkins pipeline: $($password.Length)"
-                    
-                    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($password)) {
-                        throw "Failed to retrieve ECR login token."
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Amazon ECR login failed."
                     }
 
-                    $dockerLogin = New-Object System.Diagnostics.ProcessStartInfo
-                    $dockerLogin.FileName = "docker"
-                    $dockerLogin.Arguments = "login --username AWS --password-stdin $registry"
-                    $dockerLogin.UseShellExecute = $false
-                    $dockerLogin.RedirectStandardInput = $true
-                    $dockerLogin.RedirectStandardOutput = $true
-                    $dockerLogin.RedirectStandardError = $true
-
-                    $process = [System.Diagnostics.Process]::Start($dockerLogin)
-
-                    $process.StandardInput.WriteLine($password)
-                    $process.StandardInput.Close()
-
-                    $loginOutput = $process.StandardOutput.ReadToEnd()
-                    $loginError = $process.StandardError.ReadToEnd()
-
-                    $process.WaitForExit()
-
-                    Remove-Variable password
-
-                    Write-Host $loginOutput
-
-                    if ($process.ExitCode -ne 0) {
-                        throw "Amazon ECR login failed: $loginError"
-                    }
+                    Write-Host "SUCCESS: Authenticated to Amazon ECR!"
 
                     Write-Host "Tagging Docker image..."
 
