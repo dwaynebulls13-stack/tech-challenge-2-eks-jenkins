@@ -54,6 +54,8 @@ pipeline {
 
                     $password = (aws ecr get-login-password --region $region).Trim()
 
+                    Write-Host "ECR token length inside Jenkins pipeline: $($password.Length)"
+                    
                     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($password)) {
                         throw "Failed to retrieve ECR login token."
                     }
