@@ -4,6 +4,15 @@ pipeline {
         label 'windows'
     }
 
+    environment {
+        AWS_REGION = 'us-east-2'
+        AWS_ACCOUNT_ID = '147885328585'
+        ECR_REPOSITORY = 'flask-eks-app'
+        EKS_CLUSTER = 'flask-eks-cluster'
+        HELM_RELEASE = 'flask-app'
+        K8S_NAMESPACE = 'default'
+    }
+
     stages {
         stage('Checkout') {
             steps {
@@ -14,6 +23,8 @@ pipeline {
         stage('Verify Agent') {
             steps {
                 powershell '''
+                    $ErrorActionPreference = "Stop"
+
                     Write-Host "Verifying Windows Jenkins agent..."
 
                     docker --version
@@ -25,6 +36,18 @@ pipeline {
                     if ($LASTEXITCODE -ne 0) {
                         throw "AWS CLI verification failed."
                     }
+
+                    kubectl version --client
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "kubectl verification failed."
+                    }
+
+                    helm version --short
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Helm verification failed."
+                    }
+
+                    Write-Host "SUCCESS: Required tools are available!"
                 '''
             }
         }
@@ -49,19 +72,14 @@ pipeline {
 
         stage('Push Docker Image to Amazon ECR') {
             steps {
-                echo 'Authenticating Docker to Amazon ECR...'
-
                 powershell '''
                     $ErrorActionPreference = "Stop"
 
-                    $region = "us-east-2"
-                    $registry = "147885328585.dkr.ecr.us-east-2.amazonaws.com"
-                    $repository = "flask-eks-app"
+                    $registry = "$env:AWS_ACCOUNT_ID.dkr.ecr.$env:AWS_REGION.amazonaws.com"
                     $imageTag = "build-$env:BUILD_NUMBER"
-                    $fullImage = "$registry/$repository" + ":$imageTag"
+                    $fullImage = "$registry/$env:ECR_REPOSITORY" + ":$imageTag"
 
-                    # Java ProcessBuilder-based authentication
-                    # is implemented by the Java helper below.
+                    Write-Host "Authenticating Docker to Amazon ECR..."
 
                     $javaSource = @'
 import java.io.*;
@@ -123,9 +141,7 @@ public class EcrDockerLogin {
                         (New-Object System.Text.UTF8Encoding($false))
                     )
 
-                    Write-Host "Running Java-based ECR authentication..."
-
-                    java $sourcePath $region $registry
+                    java $sourcePath $env:AWS_REGION $registry
 
                     if ($LASTEXITCODE -ne 0) {
                         throw "Amazon ECR authentication failed."
@@ -149,6 +165,51 @@ public class EcrDockerLogin {
 
                     Write-Host "SUCCESS: Docker image pushed to Amazon ECR!"
                     Write-Host "Image: $fullImage"
+                '''
+            }
+        }
+
+        stage('Deploy to Amazon EKS') {
+            steps {
+                powershell '''
+                    $ErrorActionPreference = "Stop"
+
+                    $registry = "$env:AWS_ACCOUNT_ID.dkr.ecr.$env:AWS_REGION.amazonaws.com"
+                    $imageTag = "build-$env:BUILD_NUMBER"
+                    $repository = "$registry/$env:ECR_REPOSITORY"
+
+                    Write-Host "Configuring Amazon EKS access..."
+
+                    aws eks update-kubeconfig `
+                        --region $env:AWS_REGION `
+                        --name $env:EKS_CLUSTER
+
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "EKS configuration failed."
+                    }
+
+                    Write-Host "Deploying Flask application using Helm..."
+
+                    helm upgrade $env:HELM_RELEASE ./helm/flask-app `
+                        --namespace $env:K8S_NAMESPACE `
+                        --reuse-values `
+                        --set "image.repository=$repository" `
+                        --set "image.tag=$imageTag" `
+                        --wait `
+                        --timeout 5m
+
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Helm deployment failed."
+                    }
+
+                    Write-Host "SUCCESS: Flask application deployed to Amazon EKS!"
+
+                    helm status $env:HELM_RELEASE `
+                        --namespace $env:K8S_NAMESPACE
+
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Helm status verification failed."
+                    }
                 '''
             }
         }
