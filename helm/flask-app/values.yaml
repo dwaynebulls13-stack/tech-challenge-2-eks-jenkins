@@ -8,7 +8,7 @@ replicaCount: 1
 image:
   repository: 147885328585.dkr.ecr.us-east-2.amazonaws.com/flask-eks-app
   pullPolicy: IfNotPresent
-  tag: "v1"
+  tag: "build-12"
 
 imagePullSecrets: []
 
