@@ -1,77 +1,49 @@
 
 # Default values for flask-app.
-# This is a YAML-formatted file.
-# Declare variables to be passed into your templates.
 
-# This will set the replicaset count more information can be found here: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
+# Initial replica count when autoscaling is disabled.
 replicaCount: 1
 
-# This sets the container image more information can be found here: https://kubernetes.io/docs/concepts/containers/images/
+# Flask application container image.
 image:
   repository: 147885328585.dkr.ecr.us-east-2.amazonaws.com/flask-eks-app
   pullPolicy: IfNotPresent
   tag: "v1"
 
-# This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
 imagePullSecrets: []
 
-# This is to override the chart name.
 nameOverride: ""
 fullnameOverride: ""
 
-# This section builds out the service account more information can be found here: https://kubernetes.io/docs/concepts/security/service-accounts/
 serviceAccount:
-  # Specifies whether a service account should be created.
   create: true
-  # Automatically mount a ServiceAccount's API credentials?
   automount: true
-  # Annotations to add to the service account.
   annotations: {}
-  # The name of the service account to use.
-  # If not set and create is true, a name is generated using the fullname template.
   name: ""
 
-# This is for setting Kubernetes Annotations to a Pod.
 podAnnotations: {}
-
-# This is for setting Kubernetes Labels to a Pod.
 podLabels: {}
 
 podSecurityContext: {}
-  # fsGroup: 2000
-
 securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
 
-# This is for setting up a service more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types
+# Existing Flask application service.
 service:
   type: ClusterIP
   port: 5000
 
-# This block is for setting up the ingress.
+# Ingress is currently managed by helm/flask-ingress.yaml.
 ingress:
   enabled: false
   className: ""
   annotations: {}
-    # kubernetes.io/ingress.class: nginx
-    # kubernetes.io/tls-acme: "true"
   hosts:
     - host: chart-example.local
       paths:
         - path: /
           pathType: ImplementationSpecific
   tls: []
-    # - secretName: chart-example-tls
-    #   hosts:
-    #     - chart-example.local
 
-# -- Expose the service via gateway-api HTTPRoute.
-# Requires Gateway API resources and a suitable controller.
 httpRoute:
   enabled: false
   annotations: {}
@@ -86,17 +58,16 @@ httpRoute:
             type: PathPrefix
             value: /headers
 
-# Resource requests and limits.
-resources: {}
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
+# CPU and memory allocation for each Flask pod.
+resources:
+  limits:
+    cpu: 500m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
 
 # Kubernetes health checks.
-# Increased timeout and failure thresholds to tolerate temporary delays.
 livenessProbe:
   httpGet:
     path: /
@@ -115,22 +86,16 @@ readinessProbe:
   periodSeconds: 10
   failureThreshold: 5
 
-# Horizontal Pod Autoscaler.
+# Horizontal Pod Autoscaler configuration.
 autoscaling:
-  enabled: false
+  enabled: true
   minReplicas: 1
-  maxReplicas: 100
-  targetCPUUtilizationPercentage: 80
-  # targetMemoryUtilizationPercentage: 80
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 70
 
-# Additional volumes on the output Deployment definition.
 volumes: []
-
-# Additional volume mounts.
 volumeMounts: []
 
 nodeSelector: {}
-
 tolerations: []
-
 affinity: {}
