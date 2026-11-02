@@ -1,4 +1,4 @@
-# Tech Challenge 2 â€” AWS EKS Application Deployment with Jenkins CI/CD and Argo CD GitOps
+# Tech Challenge 2  AWS EKS Application Deployment with Jenkins CI/CD and Argo CD GitOps
 
 ## Project Overview
 
