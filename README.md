@@ -1,136 +1,143 @@
-
-# Tech Challenge 2 - AWS EKS Application Deployment with Jenkins CI/CD
+# Tech Challenge 2 â€” AWS EKS Application Deployment with Jenkins CI/CD and Argo CD GitOps
 
 ## Project Overview
 
-This project demonstrates how to containerize a Python Flask web application using Docker, provision AWS infrastructure using Terraform, deploy the application to Amazon Elastic Kubernetes Service (EKS), and automate the deployment process using Jenkins.
+This project demonstrates the deployment of a containerized Python Flask web application to Amazon Elastic Kubernetes Service (EKS), using Docker, Terraform, Kubernetes, Helm, Jenkins, Amazon ECR, GitHub, and Argo CD.
 
-The Flask application displays:
+The project began with a traditional Jenkins CI/CD pipeline that built Docker images, pushed them to Amazon ECR, and deployed the application using Helm.
 
-**Hello, World!**
+It was then expanded into a GitOps workflow where Jenkins updates the desired application image version in GitHub, and Argo CD synchronizes that configuration to Amazon EKS.
 
-The application has been successfully deployed to Amazon EKS and verified through Kubernetes port-forwarding.
+**Project Status:** Core CI/CD and GitOps deployment workflows successfully implemented and verified.
 
-**Project Status:** Core CI/CD deployment completed and verified. Additional features remain planned.
+**Verified Jenkins Build:** #14
+**Verified Docker Image:** `build-14`
+**Argo CD Status:** Synced and Healthy
+**Kubernetes Pod:** Running, 1/1 Ready
+**External Application Test:** HTTP 200 OK
 
 ## Technologies Used
 
-- Python Flask - Web application development
-- Docker - Application containerization
-- Amazon ECR - Container image storage
-- Terraform - Infrastructure as Code
-- Amazon EKS - Managed Kubernetes cluster
-- Kubernetes - Container orchestration
-- Helm - Kubernetes application deployment
-- Jenkins - Continuous Integration and Continuous Deployment
-- Git and GitHub - Source code management
-- PowerShell - Windows-based automation
-- AWS CLI - AWS resource management
-- kubectl - Kubernetes cluster management
+- **Python Flask:** Web application development
+- **Gunicorn:** Python application server
+- **Docker:** Application containerization
+- **Amazon ECR:** Docker image registry
+- **Terraform:** Infrastructure as Code
+- **Amazon EKS:** Managed Kubernetes cluster
+- **Kubernetes:** Container orchestration
+- **Helm:** Kubernetes application packaging and configuration
+- **Jenkins:** Continuous integration and automated image publishing
+- **Argo CD:** GitOps continuous delivery
+- **Git and GitHub:** Source control and desired deployment configuration
+- **AWS Application Load Balancer:** External application access
+- **PowerShell:** Windows-based command-line automation
+- **AWS CLI:** AWS resource management
+- **kubectl:** Kubernetes cluster management
 
 ## Project Objectives
 
 ### Completed
 
-1. Create a Python Flask application.
+1. Develop a Python Flask application.
 2. Containerize the application using Docker.
 3. Build and test the Docker image locally.
 4. Create an Amazon ECR repository.
 5. Push Docker images to Amazon ECR.
 6. Provision an Amazon EKS cluster using Terraform.
-7. Configure two Kubernetes worker nodes.
+7. Configure and verify two Kubernetes worker nodes.
 8. Deploy the Flask application using Helm.
 9. Configure Kubernetes liveness and readiness probes.
 10. Configure a Windows Jenkins build agent.
-11. Create an automated Jenkins CI/CD pipeline.
-12. Automate Docker image builds and ECR pushes.
-13. Automate deployment to Amazon EKS using Helm.
-14. Verify the deployed application in Chrome.
-15. Confirm Kubernetes Pod health and successful deployment.
+11. Implement and test a Jenkins CI/CD pipeline.
+12. Automate Docker image builds and Amazon ECR pushes.
+13. Deploy the application through a traditional Helm-based pipeline.
+14. Configure an AWS Application Load Balancer.
+15. Configure Argo CD to monitor the GitHub Helm configuration.
+16. Update the Helm image tag automatically through Jenkins.
+17. Synchronize the updated configuration to Amazon EKS using Argo CD.
+18. Verify Kubernetes Deployment and Pod health.
+19. Verify the Flask application's HTTP response.
+20. Access the application through the AWS Load Balancer in Chrome.
 
-### Planned or Not Yet Verified
+### Additional Enhancements
 
-- AWS Application Load Balancer integration
-- Kubernetes Horizontal Pod Autoscaling
-- Worker node autoscaling configuration
-- GitHub Actions and Argo CD GitOps alternative
-- Additional monitoring and observability
+- Verify Horizontal Pod Autoscaling behavior under load.
+- Evaluate Kubernetes worker node autoscaling.
+- Add monitoring and observability.
+- Configure HTTPS for secure external access.
+- Explore additional automated testing and deployment controls.
 
 ## Project Structure
 
 ```text
 tech-challenge-2-eks-jenkins/
-|-- app/           Python Flask application
-|-- docker/        Dockerfile and container configuration
-|-- terraform/     AWS infrastructure configuration
-|-- helm/          Kubernetes Helm chart
-|-- jenkins/       Jenkins pipeline configuration
-|-- docs/          Project documentation and screenshots
-|-- .gitignore     Git exclusions
-|-- README.md      Project documentation
+|-- app/               Python Flask application
+|-- docker/            Dockerfile and container configuration
+|-- terraform/         AWS infrastructure configuration
+|-- helm/              Helm chart, values, and ingress configuration
+|-- jenkins/           Jenkins pipeline configuration
+|-- docs/              Project documentation and evidence
+|-- .gitignore         Git exclusions
+|-- README.md          Project documentation
 ```
 
-## Application
+## Flask Application
 
 The application is a lightweight Python Flask web server.
 
-It responds to HTTP requests with:
+When accessed successfully, it responds with:
 
 ```text
 Hello, World!
 ```
 
-The application runs inside a Docker container using Gunicorn and listens on port 5000.
+The application runs inside a Docker container using Gunicorn and listens on port `5000`.
 
 ## Docker Containerization
 
-The Dockerfile is located at:
+Docker configuration is stored in:
 
 `docker/Dockerfile`
 
-To build the application image locally:
+Build the application image locally:
 
 ```powershell
 docker build -t flask-eks-app:v1 -f docker/Dockerfile .
 ```
 
-To run the container locally:
+Run the container locally:
 
 ```powershell
 docker run -d --name flask-eks-container -p 5000:5000 flask-eks-app:v1
 ```
 
-The application can then be accessed at:
+The application can then be accessed locally at:
 
 `http://127.0.0.1:5000/`
 
+Docker provides a consistent runtime environment for the application across development, Jenkins, and Kubernetes.
+
 ## Amazon ECR
 
-Amazon Elastic Container Registry stores the Docker images created by Jenkins.
+Amazon Elastic Container Registry stores the Docker images produced by Jenkins.
 
-AWS Region:
+**AWS Region:** `us-east-2`
 
-`us-east-2`
+**ECR Repository:** `flask-eks-app`
 
-ECR Repository:
+Images are tagged using Jenkins build numbers, allowing individual application versions to be identified.
 
-`flask-eks-app`
-
-Image tags follow the Jenkins build number.
-
-Example:
-
-`build-11`
-
-Successfully verified deployed image:
+The successfully verified GitOps deployment uses:
 
 ```text
-147885328585.dkr.ecr.us-east-2.amazonaws.com/flask-eks-app:build-11
+147885328585.dkr.ecr.us-east-2.amazonaws.com/flask-eks-app:build-14
 ```
+
+Jenkins Build #14 successfully pushed this image to Amazon ECR.
 
 ## Terraform Infrastructure
 
-Terraform was used to provision the AWS infrastructure required for the Kubernetes deployment.
+Terraform was used to provision AWS infrastructure for the Kubernetes environment.
 
 The infrastructure includes:
 
@@ -138,57 +145,61 @@ The infrastructure includes:
 - Kubernetes worker nodes
 - Supporting AWS networking and IAM resources
 
-EKS Cluster:
+**EKS Cluster:** `flask-eks-cluster`
 
-`flask-eks-cluster`
+**AWS Region:** `us-east-2`
 
-AWS Region:
+Terraform configuration is maintained in:
 
-`us-east-2`
+`terraform/`
 
-The cluster was verified with:
+Cluster nodes can be inspected using:
 
 ```powershell
 kubectl get nodes
 ```
 
-Two worker nodes were confirmed in the Ready state.
+Two worker nodes were previously verified in the Ready state.
 
-Infrastructure configuration is maintained in the `terraform/` directory.
+## Kubernetes and Helm
 
-## Kubernetes and Helm Deployment
+The Flask application is deployed to Amazon EKS using a Helm chart.
 
-The application is deployed to Amazon EKS using Helm.
+**Helm Chart:** `helm/flask-app`
 
-Helm Chart:
+**Application Name:** `flask-app`
 
-`helm/flask-app`
+**Kubernetes Namespace:** `default`
 
-Helm Release:
+The application configuration includes:
 
-`flask-app`
+- Flask application Deployment
+- Kubernetes ClusterIP Service
+- Container port `5000`
+- HTTP liveness and readiness probes
+- Helm-managed image repository and tag
+- Horizontal Pod Autoscaler configuration
 
-Kubernetes Namespace:
+The liveness and readiness probes were configured with a 10-second timeout and failure threshold of 5.
 
-`default`
+The Helm image tag is maintained in:
 
-The application uses:
+`helm/flask-app/values.yaml`
 
-- One Flask application replica
-- ClusterIP service
-- Port 5000
-- HTTP liveness probe
-- HTTP readiness probe
+For the verified GitOps deployment:
 
-The liveness and readiness probes use a 10-second timeout and a failure threshold of 5.
-
-The Helm deployment was verified with:
-
-```powershell
-helm list -n default
+```yaml
+image:
+  tag: "build-14"
 ```
 
-Successful automated deployment:
+The image repository is defined separately in the Helm values configuration.
+
+### Previous Helm-Based Deployment
+
+The original Jenkins pipeline deployed directly to Amazon EKS using a Helm upgrade.
+
+An earlier successful deployment was recorded with:
 
 ```text
 Release: flask-app
@@ -196,122 +207,154 @@ Revision: 5
 Status: deployed
 ```
 
+This demonstrated traditional CI/CD deployment before the GitOps workflow was implemented.
+
 ## Jenkins CI/CD Pipeline
 
-Jenkins automates the application build and deployment process.
+Jenkins automates the application build and image publishing process.
 
-The Jenkins pipeline configuration is located at:
+**Jenkins Job:** `flask-eks-cicd`
 
-`jenkins/Jenkinsfile`
+**Pipeline File:** `jenkins/Jenkinsfile`
 
-The pipeline runs on a Windows Jenkins agent.
+**Build Agent:** Windows Jenkins agent
 
-### Pipeline Stages
+### Current Pipeline Stages
 
-1. Checkout - Retrieve the source code from GitHub.
-2. Verify Agent - Confirm required tools are available.
-3. Build Docker Image - Build the Flask application container.
-4. Push Docker Image to Amazon ECR - Authenticate, tag, and push the image.
-5. Deploy to Amazon EKS - Update the existing Helm release using the newly built image.
+1. **Checkout:** Retrieve the project source code from GitHub.
+2. **Verify Agent:** Check Docker, AWS CLI, kubectl, Helm, and Git availability.
+3. **Build Docker Image:** Build the Flask application image.
+4. **Push Docker Image to Amazon ECR:** Authenticate, tag, and push the image.
+5. **Update GitHub for GitOps:** Update the Helm image tag, commit the change, and push it to GitHub.
 
-### CI/CD Workflow
+The current Jenkins pipeline does not directly execute the Kubernetes deployment.
 
-```text
-GitHub
-   |
-   v
-Jenkins Pipeline
-   |
-   v
-Docker Image Build
-   |
-   v
-Amazon ECR
-   |
-   v
-Helm Upgrade
-   |
-   v
-Amazon EKS
-   |
-   v
-Flask Application
-```
+Instead, Jenkins updates GitHub, allowing Argo CD to manage the deployment process.
 
 ### Successful Pipeline Execution
 
-Jenkins Job:
+**Jenkins Build:** `#14`
 
-`flask-eks-cicd`
+**Result:** `SUCCESS`
 
-Successful Build:
+**Image Tag:** `build-14`
 
-`#11`
+**GitOps Commit:** `00a97ce`
 
-Deployment Image:
+The successful pipeline demonstrated automated image creation, Amazon ECR publishing, and GitHub deployment configuration updates.
 
-`flask-eks-app:build-11`
+## Argo CD GitOps Deployment
 
-Helm Release Revision:
+Argo CD was configured to manage the Flask application deployment using the Helm chart stored in GitHub.
 
-`5`
+**Argo CD Application:** `flask-app`
 
-Pipeline Result:
+**Source:** GitHub repository, `main` branch
 
-`SUCCESS`
+**Helm Chart Path:** `helm/flask-app`
 
-The pipeline automatically built the application image, pushed it to Amazon ECR, and updated the existing Flask deployment in Amazon EKS.
+**Destination Namespace:** `default`
+
+**Synchronization Mode:** Manual
+
+### GitOps Workflow
+
+```text
+Developer / GitHub Source Code
+              |
+              v
+        Jenkins Pipeline
+              |
+              v
+       Docker Image Build
+              |
+              v
+          Amazon ECR
+              |
+              v
+    Jenkins Updates GitHub
+       Helm Image Tag
+              |
+              v
+      Argo CD Detects Change
+              |
+              v
+       Manual Synchronization
+              |
+              v
+          Amazon EKS
+              |
+              v
+        Flask Application
+```
+
+Amazon ECR stores the application image, while GitHub stores the desired deployment configuration.
+
+Argo CD compares the GitHub configuration with the live Kubernetes resources and identifies differences.
+
+### Verified GitOps Deployment
+
+After Jenkins Build #14:
+
+1. Jenkins pushed the `build-14` image to Amazon ECR.
+2. Jenkins updated the Helm image tag in GitHub.
+3. Argo CD detected the change and displayed `OutOfSync`.
+4. Manual synchronization was initiated.
+5. Argo CD reported `Sync OK`.
+6. The application progressed to `Healthy`.
+7. Kubernetes confirmed the updated `build-14` image.
+
+**Final Argo CD Status:**
+
+```text
+Application: flask-app
+Sync Status: Synced
+Health Status: Healthy
+Last Sync: Sync OK
+```
+
+This verified the separation between continuous integration and GitOps-based delivery.
 
 ## Application Testing and Verification
 
-### Verify Worker Nodes
+### Verify Kubernetes Nodes
 
 ```powershell
 kubectl get nodes
 ```
 
-Expected result:
+Two Kubernetes worker nodes were previously verified in the Ready state.
 
-Two worker nodes reporting Ready.
-
-### Verify Application Pods
+### Verify Running Pods
 
 ```powershell
 kubectl get pods -n default
 ```
 
-Verified result:
+Verified output following the GitOps deployment:
 
 ```text
 NAME                         READY   STATUS    RESTARTS
-flask-app-6969588cdb-wzrjw   1/1     Running   0
+flask-app-78c569646c-8z9f9   1/1     Running   0
 ```
 
-### Verify Deployed Image
+### Verify the Deployment Image
 
 ```powershell
 kubectl get deployment flask-app -n default -o jsonpath="{.spec.template.spec.containers[0].image}"
 ```
 
-Verified result:
+Verified output:
 
 ```text
-147885328585.dkr.ecr.us-east-2.amazonaws.com/flask-eks-app:build-11
+147885328585.dkr.ecr.us-east-2.amazonaws.com/flask-eks-app:build-14
 ```
 
-### Access the Application
-
-The Kubernetes service currently uses ClusterIP.
-
-To access the application locally:
+### Verify Flask Inside Kubernetes
 
 ```powershell
-kubectl port-forward service/flask-app 5000:5000 -n default
+kubectl exec deployment/flask-app -n default -- python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:5000').read().decode())"
 ```
-
-Open Chrome and navigate to:
-
-`http://127.0.0.1:5000/`
 
 Verified response:
 
@@ -319,94 +362,178 @@ Verified response:
 Hello, World!
 ```
 
-The application was successfully tested after Jenkins Build #11 deployed the updated image.
+This confirms that the Flask application successfully serves HTTP requests inside the Kubernetes environment.
 
-Note: Port-forwarding may need to be restarted after Kubernetes replaces a Pod during deployment.
+## AWS Application Load Balancer
+
+An AWS Application Load Balancer was configured to provide external access to the Flask application.
+
+**Kubernetes Ingress:** `flask-app-ingress`
+
+**Ingress Class:** `alb`
+
+**HTTP Port:** `80`
+
+Inspect the Ingress using:
+
+```powershell
+kubectl get ingress -n default
+```
+
+The verified AWS Load Balancer hostname was:
+
+```text
+k8s-default-flaskapp-45f3cc8d84-954296402.us-east-2.elb.amazonaws.com
+```
+
+### External HTTP Test
+
+```powershell
+curl.exe -i http://k8s-default-flaskapp-45f3cc8d84-954296402.us-east-2.elb.amazonaws.com
+```
+
+Verified response:
+
+```text
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Server: gunicorn
+
+Hello, World!
+```
+
+The application was also successfully opened in Chrome through the AWS Load Balancer.
+
+**Note:** This demonstration uses HTTP. HTTPS with a valid TLS certificate would be recommended for production use.
+
+The Load Balancer hostname is environment-specific and may change if the infrastructure is recreated.
 
 ## Autoscaling and Monitoring
 
-The current application runs with one replica.
+The application currently uses one running Flask replica.
 
-Horizontal Pod Autoscaling and worker node autoscaling remain planned objectives.
+A Kubernetes Horizontal Pod Autoscaler has been configured for the Flask application.
 
-Kubernetes Pod health has been verified using:
+The configuration includes:
 
-```powershell
-kubectl get pods -n default
-```
+- Minimum replicas: `1`
+- Maximum replicas: `3`
+- CPU utilization target: `70%`
 
-The deployed Flask Pod was confirmed Running and Ready with zero restarts during the verification period.
+The presence of the HPA configuration has been established, but scaling behavior under load has not yet been verified.
 
-## Application Load Balancer
-
-The application currently uses a Kubernetes ClusterIP service and is accessed through local port-forwarding.
-
-AWS Application Load Balancer integration has not yet been implemented.
-
-No public application URL is currently documented.
-
-## GitOps Alternative
-
-A future enhancement may use GitHub Actions and Argo CD to implement a GitOps deployment workflow.
-
-The planned approach is:
-
-1. GitHub Actions builds the Docker image.
-2. The image is pushed to Amazon ECR.
-3. Git stores the desired deployment configuration.
-4. Argo CD synchronizes the configuration to Amazon EKS.
-
-This alternative has not yet been implemented.
+Worker node autoscaling and additional monitoring remain possible future enhancements.
 
 ## Security Considerations
 
-- Do not commit AWS access keys or secret credentials.
-- Do not commit private SSH keys.
-- Exclude Terraform state files from Git.
+Security practices and considerations for this project include:
+
+- Avoid committing AWS access keys or other secrets to GitHub.
+- Keep private SSH keys out of source control.
+- Exclude Terraform state and sensitive variable files from Git.
 - Use appropriate IAM permissions for AWS operations.
-- Store Jenkins credentials securely.
-- Avoid exposing sensitive configuration in pipeline logs.
-- Restrict infrastructure access to authorized users.
+- Store GitHub authentication credentials in Jenkins Credentials.
+- Use a repository-scoped GitHub token for GitOps write access.
+- Avoid exposing credentials in pipeline logs.
+- Restrict infrastructure and administrative access.
+- Configure HTTPS before using the application for sensitive production traffic.
 
 The project uses a private GitHub repository.
 
 ## Project Evidence
 
-Screenshots and supporting project evidence can be stored in the `docs/` directory.
+Project screenshots and supporting documentation can be maintained in the `docs/` directory.
 
-Recommended evidence includes:
+Useful evidence includes:
 
-- Successful Jenkins pipeline execution
-- Amazon ECR image repository
-- EKS worker nodes in Ready state
-- Helm deployment status
-- Kubernetes Pod health
-- Flask application displaying Hello, World!
+- Jenkins Build #14 showing `Finished: SUCCESS`
+- Successful Amazon ECR image push
+- GitHub commit updating the Helm image tag
+- Argo CD displaying `OutOfSync` before synchronization
+- Argo CD displaying `Synced` and `Healthy`
+- Kubernetes Deployment configured with `build-14`
+- Kubernetes Pod showing `Running` and `1/1` Ready
+- AWS Load Balancer returning HTTP 200 OK
+- Chrome displaying `Hello, World!`
 
-## Infrastructure Cleanup
+These artifacts demonstrate the full deployment process rather than only the final running application.
 
-AWS resources can generate charges while running.
+## Infrastructure and Cost Awareness
 
-Terraform-managed infrastructure should only be destroyed when the project is complete and cleanup is explicitly authorized.
+The AWS environment includes resources that may generate ongoing charges, including Amazon EKS, worker nodes, and the Application Load Balancer.
 
-No infrastructure cleanup has been performed as part of this documentation update.
+Resource usage and billing should be monitored during the project.
+
+The infrastructure remains available for further verification and documentation.
+
+## Challenges and Lessons Learned
+
+### Jenkins Pipeline Troubleshooting
+
+An earlier GitOps pipeline build encountered an image-tag detection error caused by differences between Groovy and PowerShell string handling.
+
+The image build and Amazon ECR push succeeded, but the GitHub configuration update failed.
+
+The pipeline was corrected to use a simpler PowerShell method for locating the Helm image tag.
+
+Jenkins Build #14 then completed successfully.
+
+### Understanding GitOps
+
+The project demonstrated the difference between directly deploying an application and managing the desired deployment state through Git.
+
+Jenkins handled building and publishing the application image.
+
+GitHub stored the desired image version.
+
+Argo CD detected the configuration change and synchronized it to Kubernetes after manual approval.
+
+### Kubernetes Deployment Verification
+
+The project reinforced the importance of verifying deployments at multiple levels:
+
+- Jenkins pipeline execution
+- Docker image availability
+- GitHub configuration updates
+- Argo CD synchronization
+- Kubernetes Deployment configuration
+- Pod readiness and health
+- Application HTTP responses
+- External Load Balancer access
+
+A successful pipeline alone is not enough to prove an application is working. The application must also be tested after deployment.
 
 ## Project Outcome
 
-Successfully implemented and verified an automated CI/CD pipeline that:
+Successfully built and verified a cloud-native application deployment workflow using Jenkins, Docker, Amazon ECR, GitHub, Argo CD, and Amazon EKS.
 
-- Retrieves application source code from GitHub
-- Builds a Docker container image
-- Pushes the image to Amazon ECR
-- Deploys the image to Amazon EKS using Helm
-- Verifies that the application is running successfully
+The completed workflow demonstrated:
 
-The successful Jenkins Build #11 and Helm revision 5 demonstrate the completed core deployment workflow.
+- Automated Docker image creation
+- Container image publishing to Amazon ECR
+- Git-based application version management
+- GitOps synchronization through Argo CD
+- Kubernetes application deployment
+- Healthy running application Pods
+- External access through an AWS Application Load Balancer
+- Successful HTTP responses from the deployed Flask application
+
+**Final Verified Build:** Jenkins #14
+
+**Final Verified Image:** `flask-eks-app:build-14`
+
+**Argo CD:** Synced and Healthy
+
+**Kubernetes:** Running, 1/1 Ready, zero restarts at verification
+
+**External Application Response:** HTTP 200 OK â€” `Hello, World!`
+
+This project provides practical experience with Infrastructure as Code, containerization, CI/CD automation, Kubernetes orchestration, GitOps deployment, troubleshooting, and cloud infrastructure verification.
 
 ## Author
 
 Dwayne Bulls
 
-Project: DevOps Tech Challenge 2
+**Project:** DevOps Tech Challenge 2
 
-Repository: Private GitHub repository shared with the assigned mentor.
+**Repository:** Private GitHub repository shared with the assigned mentor.
