@@ -47,6 +47,11 @@ pipeline {
                         throw "Helm verification failed."
                     }
 
+                    git --version
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Git verification failed."
+                    }
+
                     Write-Host "SUCCESS: Required tools are available!"
                 '''
             }
@@ -169,48 +174,95 @@ public class EcrDockerLogin {
             }
         }
 
-        stage('Deploy to Amazon EKS') {
+        stage('Update GitHub for GitOps') {
             steps {
-                powershell '''
-                    $ErrorActionPreference = "Stop"
+                withCredentials([
+                    gitUsernamePassword(
+                        credentialsId: 'github-gitops-write',
+                        gitToolName: 'Default'
+                    )
+                ]) {
+                    powershell '''
+                        $ErrorActionPreference = "Stop"
 
-                    $registry = "$env:AWS_ACCOUNT_ID.dkr.ecr.$env:AWS_REGION.amazonaws.com"
-                    $imageTag = "build-$env:BUILD_NUMBER"
-                    $repository = "$registry/$env:ECR_REPOSITORY"
+                        $valuesFile = "helm/flask-app/values.yaml"
+                        $valuesPath = Join-Path $env:WORKSPACE $valuesFile
+                        $imageTag = "build-$env:BUILD_NUMBER"
 
-                    Write-Host "Configuring Amazon EKS access..."
+                        Write-Host "Updating Helm image tag to $imageTag..."
 
-                    aws eks update-kubeconfig `
-                        --region $env:AWS_REGION `
-                        --name $env:EKS_CLUSTER
+                        if (-not (Test-Path $valuesPath)) {
+                            throw "Helm values file not found."
+                        }
 
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "EKS configuration failed."
-                    }
+                        $content = [System.IO.File]::ReadAllText($valuesPath)
 
-                    Write-Host "Deploying Flask application using Helm..."
+                        $pattern = '(?m)^([ \\t]*tag:[ \\t]*)["'']?[^"''\\r\\n]+["'']?[ \\t]*$'
 
-                    helm upgrade $env:HELM_RELEASE ./helm/flask-app `
-                        --namespace $env:K8S_NAMESPACE `
-                        --reuse-values `
-                        --set "image.repository=$repository" `
-                        --set "image.tag=$imageTag" `
-                        --wait `
-                        --timeout 5m
+                        $matches = [regex]::Matches($content, $pattern)
 
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Helm deployment failed."
-                    }
+                        if ($matches.Count -ne 1) {
+                            throw "Expected exactly one image tag setting."
+                        }
 
-                    Write-Host "SUCCESS: Flask application deployed to Amazon EKS!"
+                        $replacement = '${1}"' + $imageTag + '"'
 
-                    helm status $env:HELM_RELEASE `
-                        --namespace $env:K8S_NAMESPACE
+                        $updated = [regex]::Replace(
+                            $content,
+                            $pattern,
+                            $replacement
+                        )
 
-                    if ($LASTEXITCODE -ne 0) {
-                        throw "Helm status verification failed."
-                    }
-                '''
+                        [System.IO.File]::WriteAllText(
+                            $valuesPath,
+                            $updated,
+                            (New-Object System.Text.UTF8Encoding($false))
+                        )
+
+                        Write-Host "Preparing Git commit..."
+
+                        git config user.name "Jenkins GitOps Bot"
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Git username configuration failed."
+                        }
+
+                        git config user.email "jenkins-gitops@users.noreply.github.com"
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Git email configuration failed."
+                        }
+
+                        git add -- $valuesFile
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Git staging failed."
+                        }
+
+                        git diff --cached --quiet
+
+                        if ($LASTEXITCODE -eq 0) {
+                            Write-Host "Image tag already up to date."
+                            return
+                        }
+
+                        if ($LASTEXITCODE -ne 1) {
+                            throw "Git diff verification failed."
+                        }
+
+                        git commit -m "chore(gitops): update image to $imageTag [skip ci]"
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Git commit failed."
+                        }
+
+                        Write-Host "Pushing GitOps update to GitHub..."
+
+                        git push origin HEAD:main
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "GitHub push failed."
+                        }
+
+                        Write-Host "SUCCESS: GitHub updated to $imageTag"
+                        Write-Host "Argo CD will deploy this version when synchronized."
+                    '''
+                }
             }
         }
     }
