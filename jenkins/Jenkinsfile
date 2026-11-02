@@ -195,27 +195,26 @@ public class EcrDockerLogin {
                             throw "Helm values file not found."
                         }
 
-                        $content = [System.IO.File]::ReadAllText($valuesPath)
+                        $lines = [System.IO.File]::ReadAllLines($valuesPath)
 
-                        $pattern = '(?m)^([ \\t]*tag:[ \\t]*)["'']?[^"''\\r\\n]+["'']?[ \\t]*$'
+                        $tagLineIndexes = @(
+                            for ($i = 0; $i -lt $lines.Length; $i++) {
+                                if ($lines[$i].TrimStart().StartsWith("tag:")) {
+                                    $i
+                                }
+                            }
+                        )
 
-                        $matches = [regex]::Matches($content, $pattern)
-
-                        if ($matches.Count -ne 1) {
+                        if ($tagLineIndexes.Count -ne 1) {
                             throw "Expected exactly one image tag setting."
                         }
 
-                        $replacement = '${1}"' + $imageTag + '"'
+                        $tagIndex = $tagLineIndexes[0]
+                        $lines[$tagIndex] = '  tag: "' + $imageTag + '"'
 
-                        $updated = [regex]::Replace(
-                            $content,
-                            $pattern,
-                            $replacement
-                        )
-
-                        [System.IO.File]::WriteAllText(
+                        [System.IO.File]::WriteAllLines(
                             $valuesPath,
-                            $updated,
+                            $lines,
                             (New-Object System.Text.UTF8Encoding($false))
                         )
 
